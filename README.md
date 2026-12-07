@@ -4,6 +4,12 @@
 
 版本 **1.0.5** · 作者 hjw
 
+## 下载
+
+[**⬇ 点此直接下载插件压缩包（zip，始终为最新版）**](https://github.com/fantexi444/moekoe-play-fullscreen/archive/refs/heads/main.zip)
+
+也可以在本应用里「设置 → 插件 → 插件市场」搜索「播放页全屏优化」，一键安装，无需手动下载。
+
 ## 功能一览
 
 1. 全屏按钮 + 回车快捷键（系统级全屏，Esc 退出）
