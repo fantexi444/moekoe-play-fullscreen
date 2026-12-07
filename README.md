@@ -2,7 +2,7 @@
 
 给 MoeKoe Music 的播放页（歌词页）做一整套增强：全屏、音量、封面手势、高清封面、沉浸式自动隐藏。
 
-版本 **1.0.1** · 作者 hjw
+版本 **1.0.5** · 作者 hjw
 
 ## 功能一览
 
@@ -72,7 +72,7 @@
 | `content.js` | 按钮、音量条、封面手势、高清封面、自动隐藏 |
 | `page.js` | 注入页面主世界，调用 Fullscreen API 做真正的全屏 |
 | `content.css` | 全部界面样式与动效 |
-| `icons/icon128.png` | 插件图标 |
+| `icon128.png` | 插件图标 |
 
 ## 性能
 
@@ -86,3 +86,4 @@
 - 自动隐藏等待时间：`content.js` 的 `IDLE_DELAY`（默认 2000 毫秒）。
 - 切歌滑动阈值：`content.js` 的 `SWIPE_X` / `SWIPE_Y`。
 - 封面高清尺寸：`content.js` 的 `HD_SIZE`（可改 720 / 960 / 1000）。
+
