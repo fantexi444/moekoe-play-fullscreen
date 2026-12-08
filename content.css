@@ -424,3 +424,190 @@ html.mkfs-fs .mkfs-vol {
 .lyrics-bg {
   background-color: #101010;
 }
+
+/* ================= 全屏设置按钮与面板 =================
+   按钮套用应用自己的 control-btn + Font Awesome 图标，
+   形态、尺寸、字重、hover 都和播放栏其他按钮一模一样；
+   右下角叠一个小齿轮（同样用 Font Awesome 的 fa-gear）。 */
+
+.mkfs-pbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 21px;
+  height: 21px;
+  /* 往左再让开一点，离「上一首」更远 */
+  margin: 0 10px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  /* 比原生按钮更淡一点，不抢戏；不做淡入，免得像"凭空冒出来" */
+  opacity: 0.5;
+}
+
+.mkfs-pbtn:hover {
+  opacity: 0.95;
+}
+
+/* 外层：全屏四角框 21px，位置不动 */
+.mkfs-pbtn i.fa-expand {
+  font-size: 21px;
+  line-height: 1;
+}
+
+/* 齿轮坐在四角框正中间，被四个角包着 */
+.mkfs-pbtn .mkfs-pbtn-gear {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, calc(-50% + 1px));
+  font-size: 10px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.mkfs-panel {
+  position: fixed;
+  min-width: 208px;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #222222;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  font-size: 13px;
+  z-index: 2147482001;
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  -webkit-app-region: no-drag;
+}
+
+.mkfs-panel-show {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.mkfs-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.mkfs-panel-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a8a8a;
+  letter-spacing: 0.02em;
+}
+
+.mkfs-panel-x {
+  border: 0;
+  background: none;
+  color: #9a9a9a;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 6px;
+}
+
+.mkfs-panel-x:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #333333;
+}
+
+.mkfs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mkfs-row:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.mkfs-row-label {
+  color: #2b2b2b;
+  white-space: nowrap;
+}
+
+.mkfs-switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #d8d8d8;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.mkfs-switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: transform 0.15s ease;
+}
+
+.mkfs-row[data-on="1"] .mkfs-switch {
+  background: #ff5c8a;
+}
+
+.mkfs-row[data-on="1"] .mkfs-switch i {
+  transform: translateX(14px);
+}
+
+/* 总开关关掉时，下面的分项灰掉 */
+.mkfs-row[data-dim="1"] {
+  opacity: 0.42;
+}
+
+/* ============ 放歌时自动隐藏（淡出动画） ============
+   只在“正在播放 + 鼠标静止 2 秒”时淡出，任何鼠标移动 / 键盘操作立刻淡回来。
+   不播放、暂停时永远显示，跟沉浸式原有的自动隐藏同一套节奏。 */
+html.mkfs-autohide-row .lyrics-screen .player-controls,
+html.mkfs-autohide-volicon .volume-control > i,
+html.mkfs-autohide-volicon .lyrics-screen .mkfs-vol-mute,
+html.mkfs-autohide-volicon .lyrics-screen .mkfs-vol-actions,
+html.mkfs-autohide-volbar .volume-slider-wrap,
+html.mkfs-autohide-volbar .lyrics-screen .mkfs-vol-track,
+html.mkfs-autohide-bartime .lyrics-screen .current-time,
+html.mkfs-autohide-bartime .lyrics-screen .duration {
+  transition: opacity 0.35s ease;
+}
+
+html.mkfs-hidden.mkfs-autohide-row .lyrics-screen .player-controls,
+html.mkfs-hidden.mkfs-autohide-volicon .volume-control > i,
+html.mkfs-hidden.mkfs-autohide-volicon .lyrics-screen .mkfs-vol-mute,
+html.mkfs-hidden.mkfs-autohide-volicon .lyrics-screen .mkfs-vol-actions,
+html.mkfs-hidden.mkfs-autohide-volbar .volume-slider-wrap,
+html.mkfs-hidden.mkfs-autohide-volbar .lyrics-screen .mkfs-vol-track,
+html.mkfs-hidden.mkfs-autohide-bartime .lyrics-screen .current-time,
+html.mkfs-hidden.mkfs-autohide-bartime .lyrics-screen .duration {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.mkfs-row-master {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.18);
+}
+
+/* 应用自身的收起动画保持原样，不在这里改任何时长 */

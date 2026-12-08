@@ -301,6 +301,11 @@
     if (hasScreen) mount();
     else unmount();
 
+    /* 进播放页时只收面板，按钮本身留着别拆——
+       拆了再装回去就会出现"先空白、再凭空冒出来"的观感 */
+    if (hasScreen) closePanel();
+    else mountPanelBtn();
+
     if (vol && vol.isConnected) {
       positionVol();
       paintVol();
@@ -984,6 +989,383 @@
     bgRaf = 0;
     clearTimeout(bgTimer);
   }
+
+  /* ================= 全屏设置面板 =================
+     主界面底部播放栏、切歌键左边一个按钮（全屏图标 + 右下角小齿轮），
+     点开是一个极简面板，先放一个开关，后续功能按同样的行往下加。 */
+
+  const PANEL_KEY = 'mkfs.features';
+  const GEAR_ICON =
+    '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="7.4"/>' +
+    '<circle cx="12" cy="12" r="2.5"/>' +
+    '<path d="M19.6 12h1.9M12 19.6v1.9M4.4 12H2.5M12 4.4V2.5"/>' +
+    '<path d="M17.37 17.37l1.35 1.35M6.63 6.63L5.28 5.28M17.37 6.63l1.35-1.35M6.63 17.37L5.28 18.72"/>' +
+    '</svg>';
+
+  let feats = null;
+  let pbtn = null;
+  let panel = null;
+
+  function loadFeats() {
+    if (feats) return feats;
+    let raw = null;
+    try {
+      raw = JSON.parse(localStorage.getItem(PANEL_KEY) || 'null');
+    } catch (err) {
+      raw = null;
+    }
+    feats = Object.assign(
+      {
+        arrowBack: true,
+        hideRow: false,
+        hideVolIcon: false,
+        hideVolBar: false,
+        hideBarTime: false
+      },
+      raw || {}
+    );
+    return feats;
+  }
+
+  function saveFeats() {
+    try {
+      localStorage.setItem(PANEL_KEY, JSON.stringify(feats));
+    } catch (err) {
+      /* 忽略 */
+    }
+  }
+
+  function barButtons() {
+    const bar =
+      document.querySelector('.player-bar .controls') ||
+      document.querySelector('.player-bar') ||
+      document.querySelector('.player-container');
+    if (!bar) return [];
+    return Array.prototype.slice.call(bar.querySelectorAll('button'));
+  }
+
+  // 主界面底部播放栏里的"下一首"按钮
+  function findNextBtn() {
+    const list = barButtons();
+    if (!list.length) return null;
+    const byIcon = list.filter((b) =>
+      /fa-step-forward|fa-forward|fa-chevron-right/.test(b.innerHTML || '')
+    );
+    if (byIcon.length) return byIcon[0];
+    const byTitle = list.filter((b) =>
+      /下一首|next/i.test(b.title || b.getAttribute('aria-label') || '')
+    );
+    return byTitle[0] || list[list.length - 1] || null;
+  }
+
+  // "上一首"按钮：设置按钮放在它的左边，跟任何图标都不重叠
+  function findPrevBtn() {
+    const list = barButtons();
+    if (!list.length) return null;
+    const byIcon = list.filter((b) =>
+      /fa-step-backward|fa-backward|fa-chevron-left/.test(b.innerHTML || '')
+    );
+    if (byIcon.length) return byIcon[0];
+    const byTitle = list.filter((b) =>
+      /上一首|previous|prev/i.test(b.title || b.getAttribute('aria-label') || '')
+    );
+    return byTitle[0] || null;
+  }
+
+  function mountPanelBtn() {
+    if (!document.body) return;
+    // 直接插进播放栏那一排按钮里，位置、间距、显隐全交给应用自己管，
+    // 不再用 fixed 坐标去猜，切页面时自然跟着播放栏一起消失
+    const anchor = nativeRefBtn();
+    if (!anchor || !anchor.parentNode) return;
+    if (pbtn && pbtn.isConnected) {
+      if (pbtn.nextSibling !== anchor) anchor.parentNode.insertBefore(pbtn, anchor);
+      positionPanelBtn();
+      return;
+    }
+    pbtn = document.createElement('button');
+    pbtn.className = 'control-btn mkfs-pbtn';
+    pbtn.type = 'button';
+    pbtn.title = '全屏设置';
+    pbtn.setAttribute('aria-label', '全屏设置');
+    pbtn.innerHTML =
+      '<i class="fas fa-expand"></i>' +
+      '<i class="fas fa-gear mkfs-pbtn-gear" aria-hidden="true"></i>';
+    pbtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      togglePanel();
+    });
+    anchor.parentNode.insertBefore(pbtn, anchor);
+    positionPanelBtn();
+  }
+
+  // 找播放栏里"上一首"那个原生按钮当邻居（取最靠下的那个，避免命中隐藏的播放页控件）
+  function nativeRefBtn() {
+    const all = Array.prototype.slice.call(
+      document.querySelectorAll('button.control-btn')
+    );
+    let best = null;
+    let bestTop = -1;
+    all.forEach((b) => {
+      const r = b.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (b.closest && b.closest('.lyrics-screen')) return;
+      if (!/fa-step-backward|fa-backward/.test(b.innerHTML || '')) return;
+      if (r.top > bestTop) {
+        bestTop = r.top;
+        best = b;
+      }
+    });
+    return best;
+  }
+
+  function unmountPanelBtn() {
+    if (panel) closePanel();
+    if (pbtn) {
+      pbtn.remove();
+      pbtn = null;
+    }
+  }
+
+  function positionPanelBtn() {
+    if (!pbtn) return;
+    if (panel && panel.dataset.open === '1') positionPanel();
+  }
+
+  function buildPanel() {
+    panel = document.createElement('div');
+    panel.className = 'mkfs-panel';
+    panel.dataset.open = '0';
+    panel.innerHTML =
+      '<div class="mkfs-panel-head">' +
+      '<span class="mkfs-panel-title">全屏设置</span>' +
+      '<button class="mkfs-panel-x" type="button" aria-label="关闭">×</button>' +
+      '</div>' +
+      '<div class="mkfs-panel-body">' +
+      '<div class="mkfs-row" data-key="hideRow">' +
+      '<span class="mkfs-row-label">放歌时自动隐藏控件（整排）</span>' +
+      '<button class="mkfs-switch" type="button" role="switch"><i></i></button>' +
+      '</div>' +
+      '<div class="mkfs-row" data-key="hideVolIcon">' +
+      '<span class="mkfs-row-label">放歌时自动隐藏音量按钮</span>' +
+      '<button class="mkfs-switch" type="button" role="switch"><i></i></button>' +
+      '</div>' +
+      '<div class="mkfs-row" data-key="hideVolBar">' +
+      '<span class="mkfs-row-label">放歌时自动隐藏音量条</span>' +
+      '<button class="mkfs-switch" type="button" role="switch"><i></i></button>' +
+      '</div>' +
+      '<div class="mkfs-row" data-key="hideBarTime">' +
+      '<span class="mkfs-row-label">放歌时自动隐藏进度条两侧时间</span>' +
+      '<button class="mkfs-switch" type="button" role="switch"><i></i></button>' +
+      '</div>' +
+      '<div class="mkfs-row" data-key="arrowBack">' +
+      '<span class="mkfs-row-label">全屏时点「⌄」回到小窗</span>' +
+      '<button class="mkfs-switch" type="button" role="switch"><i></i></button>' +
+      '</div>' +
+      '</div>';
+    panel.querySelector('.mkfs-panel-x').addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closePanel();
+    });
+    panel.addEventListener('click', (event) => {
+      const row = event.target.closest ? event.target.closest('.mkfs-row') : null;
+      if (!row) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const key = row.dataset.key;
+      if (!key) return;
+      const f = loadFeats();
+      f[key] = !f[key];
+      saveFeats();
+      paintPanel();
+      onActivity();
+    });
+    document.body.appendChild(panel);
+    paintPanel();
+  }
+
+  function paintPanel() {
+    if (!panel) return;
+    const f = loadFeats();
+    panel.querySelectorAll('.mkfs-row').forEach((row) => {
+      const on = !!f[row.dataset.key];
+      row.dataset.on = on ? '1' : '0';
+      const sw = row.querySelector('.mkfs-switch');
+      if (sw) sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    applyHides();
+  }
+
+  /* 把「隐藏某一项」落到 html 上的类名，CSS 负责真正隐藏；
+     这样应用重渲染也自动生效，不用逐帧去改 style */
+  const HIDE_KEYS = [
+    ['hideRow', 'mkfs-autohide-row'],
+    ['hideVolIcon', 'mkfs-autohide-volicon'],
+    ['hideVolBar', 'mkfs-autohide-volbar'],
+    ['hideBarTime', 'mkfs-autohide-bartime']
+  ];
+
+  function applyHides() {
+    const f = loadFeats();
+    const root = document.documentElement;
+    HIDE_KEYS.forEach(([key, cls]) => {
+      root.classList.toggle(cls, !!f[key]);
+    });
+  }
+
+  function positionPanel() {
+    if (!panel || !pbtn) return;
+    const b = pbtn.getBoundingClientRect();
+    const pr = panel.getBoundingClientRect();
+    const w = pr.width || 208;
+    const h = pr.height || 96;
+    let left = Math.round(b.left + b.width / 2 - w / 2);
+    left = Math.max(10, Math.min(left, window.innerWidth - w - 10));
+    const top = Math.max(10, Math.round(b.top - h - 10));
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+  }
+
+  function openPanel() {
+    if (!panel) buildPanel();
+    panel.dataset.open = '1';
+    panel.classList.add('mkfs-panel-show');
+    positionPanel();
+  }
+
+  function closePanel() {
+    if (!panel) return;
+    panel.dataset.open = '0';
+    panel.classList.remove('mkfs-panel-show');
+  }
+
+  function togglePanel() {
+    if (!panel || panel.dataset.open !== '1') openPanel();
+    else closePanel();
+  }
+
+  // 点别处、按 Esc 收起
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!panel || panel.dataset.open !== '1') return;
+      if (panel.contains(event.target)) return;
+      if (pbtn && pbtn.contains(event.target)) return;
+      closePanel();
+    },
+    { capture: true }
+  );
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closePanel();
+  });
+
+  /* 全屏时点播放页左上角的「⌄」箭头：
+     先退出全屏回到小窗，紧接着把这一次点击交回给应用自己，
+     让应用执行它原本的"收起播放页"，于是直接回到歌曲列表。 */
+  let arrowStepping = false;
+  document.addEventListener(
+    'click',
+    (event) => {
+      const arrow =
+        event.target && event.target.closest
+          ? event.target.closest('.lyrics-screen .close-btn')
+          : null;
+      if (!arrow) return;
+      if (arrowStepping) return; // 第二次点击放行给应用
+      if (!isFullscreen()) return; // 小窗状态完全不干预
+      if (!loadFeats().arrowBack) return;
+      event.preventDefault();
+      event.stopPropagation();
+      arrowStepping = true;
+      /* 应用自己的收起动画一律不动，只让这一步尽早开始：
+         全屏一退干净就立刻收起，动画本身还是原来那个 */
+      document.dispatchEvent(new CustomEvent('mkfs:toggle'));
+      /* 必须等全屏真的退出后再点收起，否则应用会在退出全屏的收尾里
+         把播放页又弹回来。所以改成逐帧盯着：一退干净立刻点，
+         不再用 100ms 的粗粒度轮询，也去掉开头的 120ms 等待。 */
+      let frames = 0;
+      const handBack = () => {
+        if (isFullscreen() && frames++ < 45) {
+          requestAnimationFrame(handBack);
+          return;
+        }
+        arrowStepping = false;
+        const again = document.querySelector('.lyrics-screen .close-btn');
+        (again || arrow).click();
+      };
+      requestAnimationFrame(handBack);
+    },
+    { capture: true }
+  );
+
+  loadFeats();
+  applyHides();
+
+  /* 路由/全屏状态一变就立刻重算，别等 700ms 心跳
+     （进播放页要马上收掉设置按钮，退回列表要马上长出来） */
+  let burstTimer = 0;
+  function burstTick(times, gap) {
+    const total = times || 10;
+    const step = gap || 60;
+    if (burstTimer) clearInterval(burstTimer);
+    let n = 0;
+    tick();
+    burstTimer = setInterval(() => {
+      tick();
+      if (++n >= total) {
+        clearInterval(burstTimer);
+        burstTimer = 0;
+      }
+    }, step);
+  }
+
+  /* 点完任何按钮后的 1 秒内逐帧盯着——
+     从播放页退回列表时，播放栏是整块重建的，
+     逐帧补位能让按钮和播放栏同一帧出现，看不出"凭空冒出来" */
+  function rafBurstMount(duration) {
+    const end = performance.now() + (duration || 1000);
+    const step = () => {
+      if (!document.querySelector('.lyrics-screen')) mountPanelBtn();
+      if (performance.now() < end) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  document.addEventListener(
+    'click',
+    () => rafBurstMount(1000),
+    { capture: true, passive: true }
+  );
+  document.addEventListener('pointerup', () => rafBurstMount(800), {
+    capture: true,
+    passive: true
+  });
+
+  window.addEventListener('hashchange', () => burstTick(12, 60));
+  window.addEventListener('popstate', () => burstTick(12, 60));
+  document.addEventListener('fullscreenchange', () => burstTick(8, 60));
+
+  /* 播放栏一重建（比如从播放页退回来）就立刻把按钮插回去，
+     不等心跳，做到"本来就长在那儿"。
+     只在按钮不在位时才动作，播放页里的逐帧动画不触发额外开销。 */
+  let moTimer = 0;
+  function scheduleTick(delay) {
+    if (moTimer) return;
+    moTimer = setTimeout(() => {
+      moTimer = 0;
+      tick();
+    }, delay || 16);
+  }
+  const domObserver = new MutationObserver(() => {
+    if (pbtn && pbtn.isConnected) return;
+    scheduleTick(16);
+  });
+  try {
+    domObserver.observe(document.documentElement, { childList: true, subtree: true });
+  } catch (e) {}
 
   setInterval(tick, TICK);
 
