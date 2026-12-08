@@ -6,7 +6,7 @@
 
 ## 下载
 
-- 打好的插件包：在 [Releases](../../releases) 里下 `MoeKoe播放页全屏插件.zip`（当前 1.1.0）。
+- 打好的插件包：在 [Releases](../../releases) 里下 `moekoe-play-fullscreen-1.1.0.zip`（当前 1.1.0）。
 - 或者直接从 `main` 分支打源码包：<https://github.com/fantexi444/moekoe-play-fullscreen/archive/refs/heads/main.zip>
 - 也可以在本应用「设置 → 插件 → 插件市场」搜「播放页全屏优化」，一键安装。
 
@@ -94,7 +94,7 @@
 
 然后打开应用「插件管理」点「重新加载插件」，或直接重启应用。
 
-方式二：在 Releases 里下 `MoeKoe播放页全屏插件.zip`，通过「插件管理 → 从本地安装」导入。
+方式二：在 Releases 里下 `moekoe-play-fullscreen-1.1.0.zip`，通过「插件管理 → 从本地安装」导入。
 
 ## 文件说明
 
